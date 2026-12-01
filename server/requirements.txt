@@ -1,0 +1,6 @@
+yt-dlp
+fastapi
+uvicorn[standard]
+imageio-ffmpeg
+pytest
+httpx
