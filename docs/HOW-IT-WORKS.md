@@ -63,7 +63,9 @@ Sizes are compared by the **short side**, so a vertical 1080×1920 TikTok counts
 - **API key.** Every API call needs the key in the `X-API-Key` header. It's created on first run (24 random bytes), saved in `server/.env` with permissions `600`, and never committed. The startup link passes it as `#key=...`: the part after `#` is never sent over the network, and the page removes it from the address bar and keeps it in the browser's local storage.
 - **Download links.** `/api/jobs/{id}/file` doesn't need the key, so browsers can save it as a normal download. The id is 16 random bytes (a 128-bit secret), and files are deleted after 30 minutes.
 - **Only listed sites.** Links must be on a supported site's domain (look-alikes such as `eviltiktok.com` or `tiktok.com.evil.io` are refused). yt-dlp's "generic" extractor, which would fetch any page, is turned off. Short links are followed by hand, one redirect at a time, and only while each step stays on a supported site. Together these stop the server from being used to reach other machines on your network.
-- **Limits.** Files over 2 GB (`VIDEO_SAVER_MAX_MB`) and live streams are refused.
+- **Wrong keys.** After 10 wrong keys from one address, that address is locked out for 15 minutes. Behind Tailscale Funnel the real address comes in `X-Forwarded-For`, which is only trusted on requests from the Mac itself.
+- **Limits.** Files over 2 GB (`VIDEO_SAVER_MAX_MB`) and live streams are refused, and at most 12 downloads can be running or waiting at once.
+- **From anywhere.** With [Tailscale Funnel](GO-LIVE.md) the page gets a public `https://` address; the same key rules apply. Responses also carry `nosniff`, `no-referrer` and `DENY` framing headers.
 - **Public posts only.** It doesn't get around private accounts, logins or paywalls. The optional cookies file ([Troubleshooting](TROUBLESHOOTING.md#instagram-says-it-wants-a-login)) is only for your own login, when a site asks for one even on public posts.
 
 ## Settings
@@ -77,3 +79,5 @@ All optional, set as environment variables when starting (for example `PORT=9000
 | `VIDEO_SAVER_MAX_MB` | `2048` | Largest file allowed, in MB |
 | `VIDEO_SAVER_COOKIES` | not set | Path to a `cookies.txt` from your own browser session |
 | `VIDEO_SAVER_NO_BROWSER` | not set | Set to `1` to not open the browser on start |
+| `VIDEO_SAVER_PUBLIC_URL` | found from Tailscale Funnel | The public address to print at start, if you use something other than Funnel |
+| `VIDEO_SAVER_KEEP_AWAKE` | `1` when started at login | Keep the Mac from going to sleep on its own while running |

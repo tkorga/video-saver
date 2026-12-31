@@ -13,6 +13,7 @@ The web page and the iPhone app both use this JSON API. You can use it from scri
 | `404` | Unknown or expired download |
 | `409` | Download not finished yet |
 | `422` | The site wouldn't give the video (private, removed, live, too large, login needed...) |
+| `429` | Too many wrong keys from your address (wait 15 minutes), or too many downloads at once |
 
 Qualities are `best` (default), `max`, `720p` and `audio` ([what each means](HOW-IT-WORKS.md#quality-choices)).
 
@@ -23,7 +24,7 @@ No key needed. Is the server up, and what does it support?
 ```json
 {
   "ok": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "sites": ["TikTok", "Instagram", "YouTube", "X (Twitter)", "..."],
   "qualities": ["best", "max", "720p", "audio"]
 }

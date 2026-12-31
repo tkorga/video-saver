@@ -4,7 +4,7 @@
 
 ```
 video-saver/
-├── start.sh                 set up and start (./start.sh --update updates yt-dlp)
+├── start.sh                 set up and start (--update updates yt-dlp; --autostart on|off)
 ├── server/
 │   ├── app.py               FastAPI server: API, background downloads, startup banner
 │   ├── sites.py             supported sites, domain checks, short links

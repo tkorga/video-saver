@@ -71,6 +71,10 @@ Scan the QR code from the Terminal (or open the "On your phone" link). The phone
 - **iPhone:** the download goes to **Files › Downloads**. Open it, tap **Share**, then **Save Video** to put it in Photos. Tip: in Safari, tap **Share › Add to Home Screen** to get a Video Saver icon.
 - **Android:** the download goes to your **Downloads** folder and shows up in your gallery app.
 
+### From anywhere (optional)
+
+Want it on mobile data or away from home? Give it a permanent `https://` link with Tailscale Funnel (free), and have it start whenever you log in: **[docs/GO-LIVE.md](docs/GO-LIVE.md)**. It still runs on your Mac, and only devices with your key can download.
+
 ### Shortcuts (optional)
 
 - **Mac bookmark:** make a bookmark with this as its address, then click it on any video page to open Video Saver with that video:
@@ -92,6 +96,7 @@ More fixes, including Instagram asking for a login and the phone not connecting:
 | | |
 |---|---|
 | [How it works](docs/HOW-IT-WORKS.md) | The pieces, how a download happens, no-watermark and quality choices, security |
+| [Use it from anywhere](docs/GO-LIVE.md) | A permanent https link, starting at login |
 | [API](docs/API.md) | The JSON API the page uses (for scripts and the iPhone app) |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [iPhone app](docs/IPHONE-APP.md) | The optional native app that saves straight to Photos |

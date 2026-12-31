@@ -48,6 +48,16 @@ The creator or the site limited where the video can be watched. Video Saver does
 
 The page needs the API key. Open the link the Terminal printed (it ends in `#key=...`), or paste the key from `server/.env`. If you deleted `server/.env`, a new key was created: use the new link.
 
+## "Too many wrong keys"
+
+After 10 wrong keys, your address is locked out for 15 minutes. Wait, then open your link with the key again (from the Terminal, or `grep "From anywhere" ~/Library/Logs/VideoSaver.log`).
+
+## The "from anywhere" link doesn't load
+
+- The Mac must be on, awake and online. Check `tailscale funnel status`.
+- If you turned on `--autostart`, check the server is running: `curl -s localhost:8000/api/health`. Its messages are in `~/Library/Logs/VideoSaver.log`.
+- See [GO-LIVE.md](GO-LIVE.md) for the full setup.
+
 ## The video won't play on my iPhone or in QuickTime
 
 You probably picked **Max**, which for YouTube 1440p/4K uses VP9 or AV1. Download again with **Best**, or play the file in VLC or a browser.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 (December 2026)
+
+- **Use it from anywhere:** a guide ([GO-LIVE.md](docs/GO-LIVE.md)) to give your Mac's Video Saver a permanent `https://` link with Tailscale Funnel, for free. The startup message shows that link and its QR code when Funnel is on.
+- **Starts at login:** `./start.sh --autostart on|off`. It restarts if it stops, logs to `~/Library/Logs/VideoSaver.log`, and keeps the Mac from idling to sleep while it runs.
+- **Safer on the internet:** 10 wrong keys lock an address out for 15 minutes; at most 12 downloads running or waiting; security headers on every response.
+
 ## 2.1.0 (December 2026)
 
 - **Website and demo** at [tkorga.github.io/video-saver](https://tkorga.github.io/video-saver/), published by GitHub Actions. The demo runs the real page with a sample video.
