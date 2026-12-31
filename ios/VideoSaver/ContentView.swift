@@ -30,7 +30,7 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Paste a TikTok or Instagram link", text: $link, axis: .vertical)
+                    TextField("Paste a video link", text: $link, axis: .vertical)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -42,7 +42,7 @@ struct ContentView: View {
                             .disabled(link.isEmpty || busy)
                     }
                 } footer: {
-                    Text("Tip: in TikTok or Instagram, tap Share, then Copy link.")
+                    Text("Tip: in TikTok, Instagram, YouTube or X, tap Share, then Copy link.")
                 }
 
                 if let info {
