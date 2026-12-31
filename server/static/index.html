@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Video Saver</title>
+  <meta name="description" content="Paste a link from a social site and save the video in the best quality, without a watermark.">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Video Saver">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="icon.svg" alt="" width="32" height="32">
+        <span>Video Saver</span>
+      </div>
+      <span id="status" class="status" hidden></span>
+    </header>
+
+    <section class="hero">
+      <h1>Save any video.</h1>
+      <p class="lead">Paste a link from TikTok, Instagram, YouTube and more. Best quality, no watermark.</p>
+    </section>
+
+    <!-- Shown until this browser has the API key. -->
+    <section id="connect" class="card" hidden>
+      <h2>Connect to your Mac</h2>
+      <p class="muted">Open the link shown in the Mac's Terminal window, or scan its QR code with your phone's camera. Or paste the key here:</p>
+      <form id="key-form" class="row">
+        <label class="sr-only" for="key-input">API key</label>
+        <input id="key-input" type="password" autocomplete="off" placeholder="API key" required>
+        <button type="submit" class="btn primary">Connect</button>
+      </form>
+      <p id="key-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="app" hidden>
+      <form id="link-form" class="card linkbox" novalidate>
+        <label for="url" class="sr-only">Video link</label>
+        <div class="field">
+          <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 placeholder="Paste a video link" enterkeyhint="go">
+          <button id="clear" type="button" class="icon-btn" aria-label="Clear the link" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="row">
+          <button id="paste" type="button" class="btn" hidden>Paste</button>
+          <button id="lookup" type="submit" class="btn primary grow">Get video</button>
+        </div>
+        <p id="link-error" class="error" role="alert" hidden></p>
+      </form>
+
+      <section id="result" class="card result" aria-live="polite" hidden>
+        <div class="preview">
+          <div class="thumb"><img id="thumb" alt="" referrerpolicy="no-referrer"></div>
+          <div class="meta">
+            <p id="title" class="title"></p>
+            <p id="details" class="muted small"></p>
+          </div>
+        </div>
+
+        <fieldset id="qualities" class="qualities">
+          <legend class="small muted">Quality</legend>
+          <div id="quality-list" class="segmented"></div>
+          <p id="quality-note" class="small muted"></p>
+        </fieldset>
+
+        <button id="download" type="button" class="btn primary big">Download</button>
+
+        <div id="progress" class="progress" hidden>
+          <div class="bar" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="bar"></span></div>
+          <p id="progress-text" class="small muted"></p>
+        </div>
+
+        <div id="done" class="done" hidden>
+          <p class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="done-text">Saved. Check your downloads.</span></p>
+          <p id="ios-tip" class="small muted" hidden>On iPhone it's in <b>Files › Downloads</b>. Open it, tap <b>Share</b>, then <b>Save Video</b> to put it in Photos.</p>
+          <div class="row">
+            <a id="again" class="btn" href="#" download>Download again</a>
+            <button id="another" type="button" class="btn primary grow">Save another</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sites">
+        <p class="small muted">Works with</p>
+        <ul id="site-list" class="chips"></ul>
+      </section>
+    </section>
+
+    <footer class="foot small muted">
+      <p>Runs on your own Mac. Save your own videos or ones you have permission to keep, and credit creators if you share.</p>
+      <p><button id="forget" type="button" class="link" hidden>Disconnect this browser</button></p>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "Video Saver",
+  "short_name": "Video Saver",
+  "description": "Paste a link from a social site and save the video in the best quality, without a watermark.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#e11d48",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
