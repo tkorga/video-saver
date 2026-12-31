@@ -1,50 +1,52 @@
-"""Video Saver server: turns a TikTok or Instagram link into an MP4 the iPhone app can save.
+"""Video Saver server: paste a link from a social site, get the video in the best quality, without a watermark.
 
-Run it on your Mac (see README.md). The app talks to it over your home Wi-Fi.
-Every request needs the API key from server/.env, so other devices on the network can't use it.
+Run it on your Mac with ./start.sh (see README.md). It serves:
+  - a web page at /           paste a link, preview it, download it (works on your phone over Wi-Fi)
+  - a small JSON API at /api  used by the page and by the optional iPhone app (docs/API.md)
+
+Every API call needs the API key from server/.env, so other devices on your network can't use it.
 """
 
 from __future__ import annotations
 
+import atexit
+import copy
 import os
 import re
 import secrets
 import shutil
+import socket
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlparse
 
 import imageio_ffmpeg
 import yt_dlp
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import formats
+import sites
+
+VERSION = "2.0.0"
 HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
+STATIC = HERE / "static"
 
-# Sites the server accepts. Add more later; yt-dlp supports hundreds.
-ALLOWED_HOSTS = {
-    "tiktok.com": "TikTok",
-    "instagram.com": "Instagram",
-    "instagr.am": "Instagram",
-}
-
-MAX_BYTES = 500 * 1024 * 1024  # refuse anything over 500 MB
-
-# Prefer H.264 MP4 (plays and saves everywhere on iOS); fall back to the best MP4, then anything.
-FORMAT = (
-    "bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/"
-    "b[ext=mp4][vcodec^=avc1]/"
-    "bv*[ext=mp4]+ba[ext=m4a]/"
-    "b[ext=mp4]/bv*+ba/b"
-)
+MAX_MB = int(os.environ.get("VIDEO_SAVER_MAX_MB", "2048"))  # refuse any single file over this size
+JOB_TTL_SECONDS = 30 * 60  # finished downloads are kept this long, then deleted
+MAX_PARALLEL = 2  # downloads at the same time; more wait their turn
 
 
 # ---------- settings ----------
 
 def load_api_key() -> str:
-    """Read VIDEO_SAVER_KEY from the environment or server/.env, creating one on first run."""
+    """VIDEO_SAVER_KEY from the environment or server/.env, created on first run."""
     if os.environ.get("VIDEO_SAVER_KEY"):
         return os.environ["VIDEO_SAVER_KEY"]
     if ENV_FILE.exists():
@@ -59,38 +61,26 @@ def load_api_key() -> str:
 
 API_KEY = load_api_key()
 
-# Optional: a cookies.txt exported from YOUR OWN browser session, for when Instagram
-# asks for a login even on public reels. Leave unset otherwise.
+# Optional: a cookies.txt exported from YOUR OWN browser session, for when a site (usually Instagram)
+# asks for a login even on public posts. Leave unset otherwise. Never share that file.
 COOKIES_FILE = os.environ.get("VIDEO_SAVER_COOKIES")
 
 
-# ---------- helpers ----------
-
-def site_for(url: str) -> str | None:
-    """Return the site name if the link is from an allowed site, else None."""
-    try:
-        parsed = urlparse(url.strip())
-    except ValueError:
-        return None
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return None
-    host = parsed.hostname.lower()
-    for domain, name in ALLOWED_HOSTS.items():
-        if host == domain or host.endswith("." + domain):
-            return name
-    return None
-
-
-def ydl_options(**extra) -> dict:
+def ydl_options(quality: str = formats.DEFAULT_QUALITY, **extra) -> dict:
     opts = {
         "quiet": True,
         "no_warnings": True,
+        "noprogress": True,
         "noplaylist": True,
-        "format": FORMAT,
-        "merge_output_format": "mp4",
         "ffmpeg_location": imageio_ffmpeg.get_ffmpeg_exe(),
-        "max_filesize": MAX_BYTES,
+        "max_filesize": MAX_MB * 1024 * 1024,
         "socket_timeout": 20,
+        "retries": 3,
+        # Only site-specific extractors: never the "generic" one that would fetch any page.
+        "allowed_extractors": ["default", "-generic"],
+        # YouTube works best with a JavaScript runtime; whichever of these is installed is used.
+        "js_runtimes": {"deno": {}, "node": {}},
+        **formats.options_for(quality),
     }
     if COOKIES_FILE:
         opts["cookiefile"] = COOKIES_FILE
@@ -98,111 +88,342 @@ def ydl_options(**extra) -> dict:
     return opts
 
 
+# ---------- helpers ----------
+
 def friendly_error(err: Exception) -> str:
     msg = re.sub(r"\x1b\[[0-9;]*m", "", str(err))  # strip terminal colors
     low = msg.lower()
-    if "login" in low or "cookies" in low or "rate-limit" in low:
-        return "This site wants a login for that video. It may be private, or the site is limiting requests. Try again later."
+    if "ip address is blocked" in low or "not available in your country" in low or "geo" in low:
+        return "That video isn't available in your country."
+    if "403" in low or "forbidden" in low:
+        return "The site refused the download. Try again in a minute; if it keeps happening, update: ./start.sh --update"
     if "private" in low:
-        return "That video is private."
-    if "unsupported url" in low or "unable to extract" in low:
-        return "Couldn't find a video at that link. Check that it's a post with a video."
-    if "max_filesize" in low or "larger than" in low:
-        return "That video is too large (over 500 MB)."
-    return "Couldn't get that video. The link may be wrong, or the site changed something."
+        return "That video is private. Only public videos can be saved."
+    if "login" in low or "cookies" in low or "rate-limit" in low or "sign in" in low:
+        return "The site wants a login for that video. It may be private, or the site is limiting requests. Try again in a few minutes."
+    if "no video" in low or "unsupported url" in low or "unable to extract" in low or "no suitable" in low:
+        return "Couldn't find a video at that link. Check that the post has a video."
+    if "larger than" in low or "max_filesize" in low or "file is larger" in low:
+        return f"That video is too large (over {MAX_MB} MB)."
+    if "timed out" in low or "connection" in low or "network" in low:
+        return "Couldn't reach the site. Check the Mac's internet connection and try again."
+    return "Couldn't get that video. The link may be wrong, or the site changed something (try updating: ./start.sh --update)."
 
 
 def safe_filename(title: str, ext: str = "mp4") -> str:
-    name = re.sub(r"[^\w\- ]+", "", title or "video").strip()[:60] or "video"
+    name = re.sub(r"[^\w\- ]+", "", title or "video", flags=re.UNICODE)
+    name = re.sub(r"\s+", " ", name).strip()[:80] or "video"
     return f"{name}.{ext}"
+
+
+def first_entry(data: dict) -> dict:
+    """A post with several videos (a carousel) comes back as a playlist: use its first video."""
+    if data.get("_type") in ("playlist", "multi_video") and data.get("entries"):
+        return next((e for e in data["entries"] if e), data)
+    return data
+
+
+def check_url(url: str) -> tuple[str, str]:
+    url = (url or "").strip()
+    if not sites.site_for(url):
+        raise HTTPException(status_code=400, detail="That link isn't from a supported site. See the list under the box.")
+    url = sites.expand_short_link(url)
+    return url, sites.site_for(url) or ""
+
+
+def check_quality(quality: str | None) -> str:
+    quality = quality or formats.DEFAULT_QUALITY
+    if quality not in formats.QUALITIES:
+        raise HTTPException(status_code=400, detail=f"Quality must be one of: {', '.join(formats.QUALITIES)}.")
+    return quality
+
+
+def look_up(url: str, ydl: yt_dlp.YoutubeDL | None = None) -> dict:
+    """Read a post without downloading it. Raises HTTPException with a friendly message.
+
+    Pass the YoutubeDL that will download it: some sites (TikTok) only allow the download from the
+    session that read the post, because reading it sets cookies the video address needs.
+    """
+    own = ydl is None
+    ydl = ydl or yt_dlp.YoutubeDL(ydl_options(skip_download=True))
+    try:
+        raw = first_entry(ydl.extract_info(url, download=False, process=False))
+        if raw.get("_type") in ("url", "url_transparent"):  # a carousel entry that still needs reading
+            raw = ydl.extract_info(raw["url"], download=False, process=False)
+    except Exception as err:  # yt-dlp raises many error types
+        raise HTTPException(status_code=422, detail=friendly_error(err)) from err
+    finally:
+        if own:
+            ydl.close()
+    if raw.get("is_live") or raw.get("live_status") in ("is_live", "is_upcoming"):
+        raise HTTPException(status_code=422, detail="Live streams can't be saved. Try again after the stream ends.")
+    return raw
+
+
+def resolve(raw: dict, quality: str) -> dict | None:
+    """What a quality choice would download for this post, or None if nothing fits."""
+    try:
+        with yt_dlp.YoutubeDL(ydl_options(quality, skip_download=True)) as ydl:
+            return ydl.process_ie_result(copy.deepcopy(raw), download=False)
+    except Exception:
+        return None
+
+
+# ---------- download jobs ----------
+
+@dataclass
+class Job:
+    id: str
+    url: str
+    site: str
+    quality: str
+    title: str = ""
+    status: str = "queued"  # queued -> downloading -> finishing -> done | error
+    progress: float = 0.0  # 0..1
+    speed: float | None = None  # bytes per second
+    eta: int | None = None  # seconds
+    error: str = ""
+    filename: str = ""
+    path: Path | None = None
+    size: int | None = None
+    workdir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="video-saver-")))
+    created: float = field(default_factory=time.time)
+    parts: dict = field(default_factory=dict)  # file -> fraction downloaded (video and audio come separately)
+    expected_parts: int = 1
+
+    def public(self) -> dict:
+        return {
+            "id": self.id,
+            "site": self.site,
+            "quality": self.quality,
+            "title": self.title,
+            "status": self.status,
+            "progress": round(self.progress, 3),
+            "speed": self.speed,
+            "eta": self.eta,
+            "error": self.error,
+            "filename": self.filename,
+            "size": self.size,
+            "file": f"/api/jobs/{self.id}/file" if self.status == "done" else None,
+        }
+
+
+JOBS: dict[str, Job] = {}
+JOBS_LOCK = threading.Lock()
+POOL = ThreadPoolExecutor(max_workers=MAX_PARALLEL, thread_name_prefix="download")
+
+
+def purge_old_jobs(now: float | None = None) -> None:
+    now = now or time.time()
+    with JOBS_LOCK:
+        old = [j for j in JOBS.values() if now - j.created > JOB_TTL_SECONDS and j.status in ("done", "error")]
+        for job in old:
+            del JOBS[job.id]
+    for job in old:
+        shutil.rmtree(job.workdir, ignore_errors=True)
+
+
+def _cleanup_forever() -> None:
+    while True:
+        time.sleep(60)
+        purge_old_jobs()
+
+
+def _cleanup_on_exit() -> None:
+    with JOBS_LOCK:
+        jobs = list(JOBS.values())
+    for job in jobs:
+        shutil.rmtree(job.workdir, ignore_errors=True)
+
+
+threading.Thread(target=_cleanup_forever, name="cleanup", daemon=True).start()
+atexit.register(_cleanup_on_exit)
+
+
+def run_job(job: Job) -> None:
+    def on_progress(d: dict) -> None:
+        name = d.get("filename") or d.get("tmpfilename") or "file"
+        if d["status"] == "downloading":
+            job.status = "downloading"
+            total = d.get("total_bytes") or d.get("total_bytes_estimate")
+            if total:
+                job.parts[name] = min((d.get("downloaded_bytes") or 0) / total, 1.0)
+            job.speed, job.eta = d.get("speed"), d.get("eta")
+        elif d["status"] == "finished":
+            job.parts[name] = 1.0
+        job.progress = min(sum(job.parts.values()) / max(job.expected_parts, len(job.parts)), 1.0)
+
+    def on_postprocess(d: dict) -> None:
+        job.status = "finishing"
+
+    try:
+        # Sites (mostly YouTube) sometimes refuse a download with "403 Forbidden"; a fresh session usually works.
+        for attempt in (1, 2):
+            job.parts.clear()
+            opts = ydl_options(
+                job.quality,
+                outtmpl=str(job.workdir / "%(id)s.%(ext)s"),
+                progress_hooks=[on_progress],
+                postprocessor_hooks=[on_postprocess],
+            )
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    raw = look_up(job.url, ydl)
+                    job.title = raw.get("title") or raw.get("description") or job.title
+                    chosen = resolve(raw, job.quality)
+                    job.expected_parts = len((chosen or {}).get("requested_formats") or [None])
+                    data = first_entry(ydl.process_ie_result(raw, download=True))
+                break
+            except Exception as err:
+                refused = "403" in str(err) or "forbidden" in str(err).lower()
+                if attempt == 2 or not refused:
+                    raise
+                for leftover in job.workdir.iterdir():
+                    leftover.unlink(missing_ok=True)
+        files = [p for p in job.workdir.iterdir() if p.is_file() and p.suffix in (".mp4", ".m4a", ".mov", ".webm", ".mkv")]
+        if not files:
+            raise RuntimeError("no video file")
+        path = max(files, key=lambda p: p.stat().st_size)
+        job.path, job.size = path, path.stat().st_size
+        job.filename = safe_filename(data.get("title") or job.title or data.get("id") or "video", path.suffix.lstrip("."))
+        job.progress, job.status = 1.0, "done"
+    except HTTPException as err:
+        job.status, job.error = "error", str(err.detail)
+    except Exception as err:
+        job.status, job.error = "error", friendly_error(err) if str(err) != "no video file" else "The site didn't return a video file."
 
 
 # ---------- API ----------
 
-app = FastAPI(title="Video Saver", docs_url=None, redoc_url=None)
+app = FastAPI(title="Video Saver", version=VERSION, docs_url=None, redoc_url=None)
 
 
 def require_key(x_api_key: str = Header(default="")) -> None:
-    if not secrets.compare_digest(x_api_key, API_KEY):
+    if not secrets.compare_digest(x_api_key.encode(), API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Wrong or missing API key.")
 
 
 class LinkIn(BaseModel):
     url: str
-
-
-def checked_url(body: LinkIn) -> tuple[str, str]:
-    url = body.url.strip()
-    site = site_for(url)
-    if not site:
-        raise HTTPException(status_code=400, detail="Only TikTok and Instagram links are supported right now.")
-    return url, site
+    quality: str | None = None
 
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "sites": sorted(set(ALLOWED_HOSTS.values()))}
+    return {"ok": True, "version": VERSION, "sites": [s.name for s in sites.SITES], "qualities": list(formats.QUALITIES)}
 
 
 @app.post("/api/info", dependencies=[Depends(require_key)])
 def info(body: LinkIn) -> dict:
-    """Look up a video without downloading it (for the preview in the app)."""
-    url, site = checked_url(body)
-    try:
-        with yt_dlp.YoutubeDL(ydl_options(skip_download=True)) as ydl:
-            data = ydl.extract_info(url, download=False)
-    except Exception as err:  # yt-dlp raises many error types
-        raise HTTPException(status_code=422, detail=friendly_error(err)) from err
-    if data.get("_type") == "playlist" and data.get("entries"):
-        data = next(e for e in data["entries"] if e)  # first video of a carousel
+    """Preview a post: title, thumbnail, and what each quality choice would give."""
+    url, site = check_url(body.url)
+    raw = look_up(url)
+    options = {}
+    for quality in formats.QUALITIES:
+        chosen = resolve(raw, quality)
+        if chosen:
+            options[quality] = formats.describe(chosen)
+    if not options:
+        raise HTTPException(status_code=422, detail="Couldn't find a video at that link. Check that the post has a video.")
     return {
         "site": site,
-        "title": data.get("title") or data.get("description") or "Video",
-        "uploader": data.get("uploader") or data.get("channel") or "",
-        "duration": data.get("duration"),
-        "thumbnail": data.get("thumbnail"),
-        "url": data.get("webpage_url") or url,
+        "title": raw.get("title") or raw.get("description") or "Video",
+        "uploader": raw.get("uploader") or raw.get("channel") or raw.get("creator") or "",
+        "duration": raw.get("duration"),
+        "thumbnail": raw.get("thumbnail") or next((t.get("url") for t in reversed(raw.get("thumbnails") or []) if t.get("url")), None),
+        "url": raw.get("webpage_url") or url,
+        "qualities": options,
     }
+
+
+@app.post("/api/jobs", dependencies=[Depends(require_key)], status_code=202)
+def start_job(body: LinkIn) -> dict:
+    """Start downloading in the background. Poll GET /api/jobs/{id} for progress."""
+    purge_old_jobs()
+    url, site = check_url(body.url)
+    job = Job(id=secrets.token_urlsafe(16), url=url, site=site, quality=check_quality(body.quality))
+    with JOBS_LOCK:
+        JOBS[job.id] = job
+    POOL.submit(run_job, job)
+    return job.public()
+
+
+def get_job(job_id: str) -> Job:
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="That download has expired. Start it again.")
+    return job
+
+
+@app.get("/api/jobs/{job_id}", dependencies=[Depends(require_key)])
+def job_status(job_id: str) -> dict:
+    return get_job(job_id).public()
+
+
+@app.get("/api/jobs/{job_id}/file")
+def job_file(job_id: str) -> FileResponse:
+    """The finished file. No key needed: the job id is a long random secret, so the browser can open it
+    as a normal download (which also works in Safari on iPhone)."""
+    job = get_job(job_id)
+    if job.status != "done" or not job.path or not job.path.exists():
+        raise HTTPException(status_code=409, detail="That download isn't ready yet.")
+    media_type = "audio/mp4" if job.path.suffix == ".m4a" else "video/mp4"
+    return FileResponse(job.path, media_type=media_type, filename=job.filename)
 
 
 @app.post("/api/download", dependencies=[Depends(require_key)])
 def download(body: LinkIn, cleanup: BackgroundTasks) -> FileResponse:
-    """Download the video to a temporary folder and send it back as an MP4."""
-    url, _site = checked_url(body)
-    workdir = Path(tempfile.mkdtemp(prefix="video-saver-"))
-    cleanup.add_task(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        with yt_dlp.YoutubeDL(ydl_options(outtmpl=str(workdir / "%(id)s.%(ext)s"))) as ydl:
-            data = ydl.extract_info(url, download=True)
-    except Exception as err:
-        raise HTTPException(status_code=422, detail=friendly_error(err)) from err
+    """Download and return the file in one request (used by the iPhone app)."""
+    url, site = check_url(body.url)
+    job = Job(id=secrets.token_urlsafe(16), url=url, site=site, quality=check_quality(body.quality))
+    cleanup.add_task(shutil.rmtree, job.workdir, ignore_errors=True)
+    run_job(job)
+    if job.status != "done" or not job.path:
+        raise HTTPException(status_code=422, detail=job.error or "Couldn't get that video.")
+    media_type = "audio/mp4" if job.path.suffix == ".m4a" else "video/mp4"
+    return FileResponse(job.path, media_type=media_type, filename=job.filename)
 
-    files = sorted(workdir.glob("*.mp4")) or sorted(p for p in workdir.iterdir() if p.is_file())
-    if not files:
-        raise HTTPException(status_code=422, detail="The site didn't return a video file.")
-    if data.get("_type") == "playlist" and data.get("entries"):
-        data = next(e for e in data["entries"] if e)
-    path = files[0]
-    return FileResponse(
-        path,
-        media_type="video/mp4",
-        filename=safe_filename(data.get("title") or data.get("id") or "video", path.suffix.lstrip(".") or "mp4"),
-    )
+
+app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+
+
+# ---------- start ----------
+
+def lan_address() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 80))  # no packets are sent; this just picks the Wi-Fi address
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+def print_banner(port: int) -> str:
+    local = f"http://localhost:{port}/#key={API_KEY}"
+    phone = f"http://{lan_address()}:{port}/#key={API_KEY}"
+    print("\n  Video Saver is running.\n")
+    print(f"  On this Mac:            {local}")
+    print(f"  On your phone (Wi-Fi):  {phone}")
+    try:
+        import qrcode
+
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(phone)
+        print("\n  Or scan this with your phone's camera:\n")
+        qr.print_ascii(invert=True)
+    except ImportError:
+        pass
+    print("\n  Keep this window open while you use it. Press Ctrl+C to stop.\n")
+    return local
 
 
 if __name__ == "__main__":
-    import socket
+    import webbrowser
 
     import uvicorn
 
     port = int(os.environ.get("PORT", "8000"))
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("192.0.2.1", 80))  # no packets sent; just picks the Wi-Fi address
-            lan_ip = s.getsockname()[0]
-    except OSError:
-        lan_ip = "127.0.0.1"
-    print("\nVideo Saver server")
-    print(f"  In the app, set Server to:  http://{lan_ip}:{port}")
-    print(f"  and API key to:             {API_KEY}\n")
-    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+    local_url = print_banner(port)
+    if not os.environ.get("VIDEO_SAVER_NO_BROWSER"):
+        threading.Timer(1.5, webbrowser.open, [local_url]).start()
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="warning")

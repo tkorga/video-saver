@@ -1,6 +1,6 @@
-yt-dlp
-fastapi
-uvicorn[standard]
-imageio-ffmpeg
-pytest
-httpx
+# What the server needs to run. ./start.sh installs these into server/.venv.
+yt-dlp[default]>=2026.12.12   # reads the video sites; update often: ./start.sh --update
+fastapi>=0.115
+uvicorn[standard]>=0.30
+imageio-ffmpeg>=0.5           # a bundled ffmpeg, so nothing else has to be installed
+qrcode>=7.4                   # prints a QR code for your phone when the server starts
