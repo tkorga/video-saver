@@ -50,6 +50,8 @@ The first time, it prints a link to turn on HTTPS and Funnel for your account: o
 
 From now on Video Saver starts by itself when you log in, restarts if it ever stops, and keeps the Mac from going to sleep on its own while it runs. (A closed MacBook lid still puts it to sleep unless it's plugged in with an external display.)
 
+macOS doesn't let programs that start at login read your Desktop, Documents or Downloads folders, so this installs a copy of the server in `~/Library/Application Support/VideoSaver` and starts that one. **After you update or change Video Saver** (for example `./start.sh --update`), run `./start.sh --autostart on` again to refresh that copy.
+
 ### 5. Connect each of your devices once
 
 Find your link with the key:
@@ -68,7 +70,7 @@ Open that link on each device you use (or scan the QR code in the log). The page
 ## Turn it off
 
 ```bash
-./start.sh --autostart off     # Video Saver stops, and no longer starts at login
+./start.sh --autostart off     # Video Saver stops, no longer starts at login, and its login copy is removed
 tailscale funnel reset         # the public address stops working
 ```
 

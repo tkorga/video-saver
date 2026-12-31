@@ -11,6 +11,9 @@ cd "$ROOT/server"
 LABEL="io.github.tkorga.videosaver"
 AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/VideoSaver.log"
+# macOS doesn't let programs started at login read Desktop, Documents or Downloads, so the login copy runs
+# from here. ./start.sh --autostart on (re)installs it from this folder.
+INSTALL="$HOME/Library/Application Support/VideoSaver"
 if [ "${1:-}" = "--autostart" ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   case "${2:-}" in
@@ -19,14 +22,21 @@ if [ "${1:-}" = "--autostart" ]; then
       for pid in $(lsof -ti "tcp:${PORT:-8000}" -sTCP:LISTEN 2>/dev/null); do
         if ps -o command= -p "$pid" | grep -q "app.py"; then kill "$pid"; fi
       done
-      mkdir -p "$(dirname "$AGENT")" "$(dirname "$LOG")"
+      mkdir -p "$(dirname "$AGENT")" "$(dirname "$LOG")" "$INSTALL"
+      if [ "$ROOT" != "$INSTALL" ]; then
+        # First make sure this folder is set up (Python environment, packages and API key)...
+        VIDEO_SAVER_SETUP_ONLY=1 "$ROOT/start.sh"
+        # ...then copy it, environment and key included, to where the login copy is allowed to run.
+        rsync -a --delete --exclude '.pytest_cache' --exclude '__pycache__' --exclude 'tests' "$ROOT/server/" "$INSTALL/server/"
+        cp "$ROOT/start.sh" "$INSTALL/start.sh"
+      fi
       cat > "$AGENT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$ROOT/start.sh</string></array>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$INSTALL/start.sh</string></array>
   <key>EnvironmentVariables</key>
   <dict>
     <key>VIDEO_SAVER_NO_BROWSER</key><string>1</string>
@@ -45,9 +55,11 @@ PLIST
       echo "Video Saver now starts by itself when you log in, and is starting now."
       echo "Its messages (including your links) are in: $LOG"
       echo "To stop that: ./start.sh --autostart off"
+      echo "After changing or updating Video Saver, run ./start.sh --autostart on again to refresh the login copy."
       ;;
     off)
       rm -f "$AGENT"
+      rm -rf "$INSTALL"
       echo "Video Saver no longer starts by itself, and has been stopped."
       ;;
     *)
@@ -96,6 +108,8 @@ fi
 if ! command -v deno >/dev/null 2>&1; then
   echo "Tip: for the most reliable YouTube downloads, install Deno once: brew install deno"
 fi
+
+[ "${VIDEO_SAVER_SETUP_ONLY:-}" = "1" ] && exit 0
 
 # Started at login (--autostart): keep the Mac from going to sleep on its own while the server runs.
 if [ "${VIDEO_SAVER_KEEP_AWAKE:-}" = "1" ]; then
