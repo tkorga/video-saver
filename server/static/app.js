@@ -98,6 +98,7 @@
         state.key = null;
         return showConnect('That key didn\'t work. Use the link from the Mac\'s Terminal window.');
       }
+      if (err.status === 429) return showConnect(err.message);
       if (err.status !== 404) return showConnect('Can\'t reach the Mac. Is Video Saver still running there?');
     }
     showApp();

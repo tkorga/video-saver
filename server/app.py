@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import atexit
 import copy
+import json
 import os
 import re
 import secrets
 import shutil
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -25,7 +27,7 @@ from pathlib import Path
 
 import imageio_ffmpeg
 import yt_dlp
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -33,7 +35,7 @@ from pydantic import BaseModel
 import formats
 import sites
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
 STATIC = HERE / "static"
@@ -41,6 +43,9 @@ STATIC = HERE / "static"
 MAX_MB = int(os.environ.get("VIDEO_SAVER_MAX_MB", "2048"))  # refuse any single file over this size
 JOB_TTL_SECONDS = 30 * 60  # finished downloads are kept this long, then deleted
 MAX_PARALLEL = 2  # downloads at the same time; more wait their turn
+MAX_WAITING = 10  # downloads waiting their turn; more are refused until some finish
+MAX_FAILED_KEYS = 10  # wrong keys from one address before it's locked out...
+LOCKOUT_SECONDS = 15 * 60  # ...for this long
 
 
 # ---------- settings ----------
@@ -298,9 +303,38 @@ def run_job(job: Job) -> None:
 app = FastAPI(title="Video Saver", version=VERSION, docs_url=None, redoc_url=None)
 
 
-def require_key(x_api_key: str = Header(default="")) -> None:
-    if not secrets.compare_digest(x_api_key.encode(), API_KEY.encode()):
-        raise HTTPException(status_code=401, detail="Wrong or missing API key.")
+FAILED_KEYS: dict[str, list[float]] = {}  # address -> times of recent wrong keys
+FAILED_LOCK = threading.Lock()
+
+
+def client_address(request: Request) -> str:
+    """Who is asking. Through Tailscale Funnel every request comes from this Mac, with the real address in
+    X-Forwarded-For, so that header is trusted only from this Mac itself."""
+    peer = request.client.host if request.client else ""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded if forwarded and peer in ("127.0.0.1", "::1") else peer
+
+
+def require_key(request: Request, x_api_key: str = Header(default="")) -> None:
+    who, now = client_address(request), time.time()
+    with FAILED_LOCK:
+        recent = [t for t in FAILED_KEYS.get(who, []) if now - t < LOCKOUT_SECONDS]
+        FAILED_KEYS[who] = recent
+        if len(recent) >= MAX_FAILED_KEYS:
+            raise HTTPException(status_code=429, detail="Too many wrong keys. Try again in 15 minutes.")
+        if not secrets.compare_digest(x_api_key.encode(), API_KEY.encode()):
+            recent.append(now)
+            raise HTTPException(status_code=401, detail="Wrong or missing API key.")
+        FAILED_KEYS.pop(who, None)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    return response
 
 
 class LinkIn(BaseModel):
@@ -341,6 +375,10 @@ def start_job(body: LinkIn) -> dict:
     """Start downloading in the background. Poll GET /api/jobs/{id} for progress."""
     purge_old_jobs()
     url, site = check_url(body.url)
+    with JOBS_LOCK:
+        waiting = sum(1 for j in JOBS.values() if j.status in ("queued", "downloading", "finishing"))
+    if waiting >= MAX_PARALLEL + MAX_WAITING:
+        raise HTTPException(status_code=429, detail="Too many downloads at once. Try again when some have finished.")
     job = Job(id=secrets.token_urlsafe(16), url=url, site=site, quality=check_quality(body.quality))
     with JOBS_LOCK:
         JOBS[job.id] = job
@@ -398,22 +436,45 @@ def lan_address() -> str:
         return "127.0.0.1"
 
 
+TAILSCALE = ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+
+
+def public_address() -> str | None:
+    """The https:// address Tailscale Funnel gives this Mac, if Funnel is on (docs/GO-LIVE.md)."""
+    if os.environ.get("VIDEO_SAVER_PUBLIC_URL"):
+        return os.environ["VIDEO_SAVER_PUBLIC_URL"].rstrip("/")
+    for binary in TAILSCALE:
+        try:
+            status = json.loads(subprocess.run([binary, "funnel", "status", "--json"], capture_output=True, text=True, timeout=5).stdout or "{}")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+        for host_port, funnel_on in (status.get("AllowFunnel") or {}).items():
+            if funnel_on:
+                host, _, port = host_port.rpartition(":")
+                return f"https://{host}" + ("" if port == "443" else f":{port}")
+    return None
+
+
 def print_banner(port: int) -> str:
     local = f"http://localhost:{port}/#key={API_KEY}"
     phone = f"http://{lan_address()}:{port}/#key={API_KEY}"
+    public = public_address()
+    anywhere = f"{public}/#key={API_KEY}" if public else None
     print("\n  Video Saver is running.\n")
     print(f"  On this Mac:            {local}")
     print(f"  On your phone (Wi-Fi):  {phone}")
+    if anywhere:
+        print(f"  From anywhere:          {anywhere}")
     try:
         import qrcode
 
         qr = qrcode.QRCode(border=1)
-        qr.add_data(phone)
-        print("\n  Or scan this with your phone's camera:\n")
+        qr.add_data(anywhere or phone)
+        print(f"\n  Or scan this with your phone's camera ({'works anywhere' if anywhere else 'same Wi-Fi'}):\n")
         qr.print_ascii(invert=True)
     except ImportError:
         pass
-    print("\n  Keep this window open while you use it. Press Ctrl+C to stop.\n")
+    print("\n  Keep this running while you use it. Press Ctrl+C to stop.\n")
     return local
 
 

@@ -64,6 +64,13 @@ class FakeYDL:
 
 
 @pytest.fixture(autouse=True)
+def fresh_lockouts():
+    server.FAILED_KEYS.clear()
+    yield
+    server.FAILED_KEYS.clear()
+
+
+@pytest.fixture(autouse=True)
 def fake_ydl(monkeypatch):
     monkeypatch.setattr(server.yt_dlp, "YoutubeDL", FakeYDL)
     monkeypatch.setattr(server.sites, "expand_short_link", lambda url: url)
@@ -166,3 +173,52 @@ def test_one_step_download_for_the_iphone_app():
 )
 def test_safe_filename(title, name):
     assert server.safe_filename(title) == name
+
+
+def test_wrong_keys_lock_out_that_address_only():
+    # The test client's address is 'testclient'.
+    for _ in range(server.MAX_FAILED_KEYS):
+        assert client.get("/api/jobs/x", headers={"X-API-Key": "guess"}).status_code == 401
+    # Locked out now, even with the right key...
+    assert client.get("/api/jobs/x", headers=KEY).status_code == 429
+    # ...but another address is not.
+    server.FAILED_KEYS["203.0.113.9"] = server.FAILED_KEYS.pop("testclient")
+    assert client.get("/api/jobs/x", headers=KEY).status_code == 404
+
+
+def test_forwarded_address_is_only_trusted_from_this_mac():
+    class Req:
+        def __init__(self, peer, forwarded):
+            self.client = type("C", (), {"host": peer})()
+            self.headers = {"x-forwarded-for": forwarded}
+
+    assert server.client_address(Req("127.0.0.1", "203.0.113.9, 10.0.0.1")) == "203.0.113.9"
+    assert server.client_address(Req("192.168.1.50", "203.0.113.9")) == "192.168.1.50"  # can't fake it from the LAN
+    assert server.client_address(Req("127.0.0.1", "")) == "127.0.0.1"
+
+
+def test_a_right_key_clears_earlier_mistakes():
+    for _ in range(server.MAX_FAILED_KEYS - 1):
+        client.get("/api/jobs/x", headers={"X-API-Key": "typo"})
+    assert client.get("/api/jobs/x", headers=KEY).status_code == 404
+    assert client.get("/api/jobs/x", headers={"X-API-Key": "typo"}).status_code == 401  # count started over
+
+
+def test_too_many_waiting_downloads_are_refused(monkeypatch):
+    monkeypatch.setattr(server.POOL, "submit", lambda *a: None)  # nothing finishes
+    codes = [client.post("/api/jobs", json={"url": TIKTOK}, headers=KEY).status_code for _ in range(server.MAX_PARALLEL + server.MAX_WAITING + 1)]
+    assert codes[:-1] == [202] * (server.MAX_PARALLEL + server.MAX_WAITING) and codes[-1] == 429
+    for job_id in [j for j, job in server.JOBS.items() if job.status == "queued"]:
+        server.JOBS.pop(job_id)
+
+
+def test_security_headers():
+    r = client.get("/")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-frame-options"] == "DENY"
+
+
+def test_public_address_from_settings(monkeypatch):
+    monkeypatch.setenv("VIDEO_SAVER_PUBLIC_URL", "https://video-saver.example.ts.net/")
+    assert server.public_address() == "https://video-saver.example.ts.net"
