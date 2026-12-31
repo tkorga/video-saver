@@ -15,6 +15,10 @@ if [ "${1:-}" = "--autostart" ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   case "${2:-}" in
     on)
+      # Stop a copy started by hand, so the two don't fight over the port.
+      for pid in $(lsof -ti "tcp:${PORT:-8000}" -sTCP:LISTEN 2>/dev/null); do
+        if ps -o command= -p "$pid" | grep -q "app.py"; then kill "$pid"; fi
+      done
       mkdir -p "$(dirname "$AGENT")" "$(dirname "$LOG")"
       cat > "$AGENT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
