@@ -32,6 +32,10 @@ Instagram sometimes refuses even public reels without a login. You can give Vide
 
 That file **is your Instagram login**: never share it or commit it. It does not let you see private accounts you don't already follow.
 
+## "TikTok says this post isn't available on its website"
+
+TikTok's page for the post says it's deleted or unavailable (its status code 10204, "status_deleted"). Either the post really was removed, or TikTok shows it in its app but not on its website. That happens with some licensed content, such as sports highlights. Video Saver reads posts the way TikTok's website does, so it can't save those. (yt-dlp calls this "Your IP address is blocked", but it happens from any address.)
+
 ## "That video isn't available in your country"
 
 The creator or the site limited where the video can be watched. Video Saver doesn't get around that.

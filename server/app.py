@@ -35,7 +35,7 @@ from pydantic import BaseModel
 import formats
 import sites
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
 STATIC = HERE / "static"
@@ -98,7 +98,11 @@ def ydl_options(quality: str = formats.DEFAULT_QUALITY, **extra) -> dict:
 def friendly_error(err: Exception) -> str:
     msg = re.sub(r"\x1b\[[0-9;]*m", "", str(err))  # strip terminal colors
     low = msg.lower()
-    if "ip address is blocked" in low or "not available in your country" in low or "geo" in low:
+    if "ip address is blocked" in low:
+        # yt-dlp's wording for TikTok's status 10204, which TikTok's own page calls "status_deleted": the post
+        # was deleted, or TikTok shows it in its app but not on its website (common for licensed sports clips).
+        return "TikTok says this post isn't available on its website. It may have been deleted, or TikTok only shows it in its app, so it can't be saved."
+    if "not available in your country" in low or "geo" in low:
         return "That video isn't available in your country."
     if "403" in low or "forbidden" in low:
         return "The site refused the download. Try again in a minute; if it keeps happening, update: ./start.sh --update"

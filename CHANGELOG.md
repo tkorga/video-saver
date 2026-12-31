@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1 (December 2026)
+
+- **TikTok:** an honest message for posts TikTok's website calls deleted (status 10204), which yt-dlp reports as "IP address is blocked" and Video Saver used to call "not available in your country". It's usually a removed post, or one TikTok only shows in its app (common with licensed sports clips).
+- **TikTok:** installs `curl_cffi`, so yt-dlp can look like a real browser, as TikTok expects.
+
 ## 2.2.0 (December 2026)
 
 - **Use it from anywhere:** a guide ([GO-LIVE.md](docs/GO-LIVE.md)) to give your Mac's Video Saver a permanent `https://` link with Tailscale Funnel, for free. The startup message shows that link and its QR code when Funnel is on.

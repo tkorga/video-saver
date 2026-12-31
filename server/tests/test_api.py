@@ -36,6 +36,8 @@ class FakeYDL:
     def extract_info(self, url, download=False, process=True):
         if "broken" in url:
             raise Exception("ERROR: [TikTok] 1: Requested content is not available, rate-limit reached or login required")
+        if "gone" in url:
+            raise Exception("ERROR: [TikTok] 7725272988681030925: Your IP address is blocked from accessing this post")
         if "private" in url:
             raise Exception("ERROR: [Instagram] 1: This video is private")
         info = {"id": "123", "title": "My: clip/1 🎬", "uploader": "someone", "duration": 12, "thumbnail": "https://x/t.jpg",
@@ -116,6 +118,8 @@ def test_friendly_errors():
     assert r.status_code == 422 and "login" in r.json()["detail"]
     r = client.post("/api/info", json={"url": "https://www.instagram.com/reel/private/"}, headers=KEY)
     assert r.status_code == 422 and "private" in r.json()["detail"]
+    r = client.post("/api/info", json={"url": "https://www.tiktok.com/@a/video/gone"}, headers=KEY)
+    assert r.status_code == 422 and "isn't available on its website" in r.json()["detail"]
     r = client.post("/api/info", json={"url": "https://www.youtube.com/watch?v=live"}, headers=KEY)
     assert r.status_code == 422 and "Live streams" in r.json()["detail"]
 

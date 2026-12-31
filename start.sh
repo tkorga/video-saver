@@ -101,7 +101,7 @@ fi
 
 if [ "${1:-}" = "--update" ]; then
   echo "Updating yt-dlp..."
-  .venv/bin/python -m pip install --quiet --upgrade "yt-dlp[default]"
+  .venv/bin/python -m pip install --quiet --upgrade "yt-dlp[default,curl-cffi]"
   .venv/bin/python -c 'import yt_dlp; print("yt-dlp", yt_dlp.version.__version__)'
 fi
 
