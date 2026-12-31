@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Saver</title>
+  <meta name="description" content="Paste a link from TikTok, Instagram, YouTube and 15 more sites and save the video in the best quality, without a watermark. Free and open source; runs on your Mac and works on your phone.">
+  <meta property="og:title" content="Video Saver">
+  <meta property="og:description" content="Paste a link, get the video. Best quality, no watermark, 18 sites. Free and open source.">
+  <meta property="og:image" content="screenshots/desktop.png">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="demo/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="demo/apple-touch-icon.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="brand" href="./"><img src="demo/icon.svg" alt="" width="30" height="30">Video Saver</a>
+      <nav>
+        <a href="#install">Install</a>
+        <a href="https://github.com/tkorga/video-saver">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-text">
+        <h1>Save any video.<br><span>Best quality, no watermark.</span></h1>
+        <p class="lead">Paste a link from TikTok, Instagram, YouTube, X and 14 more sites. Video Saver finds the original, highest-quality copy and saves it as a file that plays everywhere.</p>
+        <div class="actions">
+          <a class="btn primary" href="demo/">Try the demo</a>
+          <a class="btn" href="#install">Install it, free</a>
+        </div>
+        <p class="small muted">Free and open source (MIT). Runs on your Mac; use it from your phone over Wi-Fi.</p>
+      </div>
+      <figure class="hero-shot">
+        <img src="screenshots/desktop.png" alt="Video Saver showing a YouTube video with Best 1080p, Max 2160p, 720p and Audio choices" width="1000" height="860">
+      </figure>
+    </section>
+
+    <section class="wrap features" aria-labelledby="features-title">
+      <h2 id="features-title">What it does</h2>
+      <ul class="grid">
+        <li>
+          <h3>No watermark</h3>
+          <p>TikTok keeps a copy with its logo burned in. Video Saver always takes the clean original instead.</p>
+        </li>
+        <li>
+          <h3>Best quality that plays everywhere</h3>
+          <p>Full 1080p from TikTok and 1080p60 from YouTube, as an MP4 that opens in iPhone Photos, QuickTime and Windows. Want YouTube in 4K? Pick <b>Max</b>.</p>
+        </li>
+        <li>
+          <h3>18 sites</h3>
+          <p>TikTok, Instagram, YouTube and Shorts, X, Facebook, Reddit, Pinterest, Snapchat, LinkedIn, Vimeo and more.</p>
+        </li>
+        <li>
+          <h3>Just the link</h3>
+          <p>Paste the link, or the whole message from the share sheet. You get a preview, a choice of quality and a progress bar.</p>
+        </li>
+        <li>
+          <h3>Audio only</h3>
+          <p>Save just the sound as an M4A, for music, talks and podcasts clips.</p>
+        </li>
+        <li>
+          <h3>Private</h3>
+          <p>No ads, no account, and your links never go to anyone else's server. Everything happens on your own Mac.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="wrap phones" aria-label="On a phone">
+      <img src="screenshots/phone-light.png" alt="Video Saver on a phone in light mode, choosing a quality" width="390" height="1145" loading="lazy">
+      <img src="screenshots/phone-dark-saved.png" alt="Video Saver on a phone in dark mode after saving a video" width="390" height="1040" loading="lazy">
+      <div>
+        <h2>Works on your phone</h2>
+        <p>Start it on your Mac, scan the QR code with your phone, and you're in. On iPhone, the video goes to <b>Files › Downloads</b>; tap <b>Share › Save Video</b> to put it in Photos. Add it to your home screen and it opens like an app.</p>
+        <p class="muted small">Light and dark mode follow your phone's setting.</p>
+      </div>
+    </section>
+
+    <section class="wrap steps" aria-labelledby="how-title">
+      <h2 id="how-title">Three steps</h2>
+      <ol>
+        <li><b>Copy the link.</b> In TikTok, Instagram or YouTube, tap <b>Share › Copy link</b>.</li>
+        <li><b>Paste it.</b> Video Saver shows a preview and the qualities available.</li>
+        <li><b>Download.</b> The file lands in your downloads, ready to watch or share.</li>
+      </ol>
+    </section>
+
+    <section id="install" class="wrap install" aria-labelledby="install-title">
+      <h2 id="install-title">Install it on your Mac</h2>
+      <p>You need Python 3.10 or newer (<code>python3 --version</code>; if it's older, <code>brew install python</code>). Then in Terminal:</p>
+      <pre><code>git clone https://github.com/tkorga/video-saver.git
+cd video-saver
+./start.sh</code></pre>
+      <p>The first run sets itself up in about a minute and opens the page. Scan the QR code it prints to use it on your phone. For the most reliable YouTube downloads, also run <code>brew install deno</code> once.</p>
+      <p><a href="https://github.com/tkorga/video-saver#readme">Full instructions</a> · <a href="https://github.com/tkorga/video-saver/blob/main/docs/TROUBLESHOOTING.md">Troubleshooting</a> · <a href="https://github.com/tkorga/video-saver/blob/main/docs/HOW-IT-WORKS.md">How it works</a></p>
+    </section>
+
+    <section class="wrap faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>Why doesn't it work right here on this website?</summary>
+        <p>Video sites don't let web pages download their videos, so it needs a small program on a computer to do the work. Running it on your own Mac also keeps it private: your links never pass through someone else's server. The <a href="demo/">demo</a> runs the real page with a sample video so you can see how it feels.</p>
+      </details>
+      <details>
+        <summary>How does it remove the watermark?</summary>
+        <p>It doesn't edit the video. TikTok stores the original upload and a separate copy with its logo on top; Video Saver downloads the original. Logos that are part of the video itself (edited in by the creator) stay.</p>
+      </details>
+      <details>
+        <summary>Does it work with private videos?</summary>
+        <p>No. It only saves public posts, and it never gets around private accounts, logins or paywalls.</p>
+      </details>
+      <details>
+        <summary>A site stopped working. What now?</summary>
+        <p>Sites change often. Run <code>./start.sh --update</code> to get the newest version of <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, the engine underneath; it usually catches up within days.</p>
+      </details>
+      <details>
+        <summary>Is there an iPhone app?</summary>
+        <p>The web page works on any phone. There's also an optional iPhone app that saves straight to Photos, which you install yourself from Xcode (<a href="https://github.com/tkorga/video-saver/blob/main/docs/IPHONE-APP.md">how</a>).</p>
+      </details>
+    </section>
+
+    <section class="wrap note">
+      <p><b>Use it responsibly.</b> Save your own videos, ones you have permission to keep, and clips for personal offline viewing. Videos belong to the people who made them: don't repost someone else's work without permission, and credit creators.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot small muted">
+    <p><a href="https://github.com/tkorga/video-saver">Video Saver on GitHub</a> · MIT license · Built on <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, FastAPI and FFmpeg</p>
+    <p>Sample video: <i>Big Buck Bunny</i> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
+  </footer>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 **Paste a link from a social site and save the video in the best quality, without a watermark.**
 
+**Website and demo: [tkorga.github.io/video-saver](https://tkorga.github.io/video-saver/)** · [Install](#start-it-mac)
+
 Video Saver runs on your Mac and gives you a simple web page that works on the Mac and on your phone (over your home Wi-Fi). No ads, no accounts, no uploading your links to someone else's server.
 
 <p align="center">
@@ -93,7 +95,7 @@ More fixes, including Instagram asking for a login and the phone not connecting:
 | [API](docs/API.md) | The JSON API the page uses (for scripts and the iPhone app) |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [iPhone app](docs/IPHONE-APP.md) | The optional native app that saves straight to Photos |
-| [Development](docs/DEVELOPMENT.md) | Project layout, running the tests, adding a site |
+| [Development](docs/DEVELOPMENT.md) | Project layout, running the tests, adding a site, the website |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Use it responsibly

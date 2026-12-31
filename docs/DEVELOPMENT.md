@@ -14,6 +14,7 @@ video-saver/
 │   ├── requirements.txt     what the server needs
 │   └── requirements-dev.txt + pytest and httpx for the tests
 ├── ios/                     optional SwiftUI iPhone app (XcodeGen project.yml)
+├── site/                    the GitHub Pages website and demo (build.py, demo/demo.js)
 └── docs/                    these documents and the screenshots
 ```
 
@@ -51,6 +52,21 @@ The page in `server/static/` is served as is, so reload the browser after editin
 3. If it has its own short-link domain, add it to `SHORTENERS` too.
 4. Run the tests: `test_every_site_has_its_own_extractor` checks the example link is recognised.
 5. Try a real public link, and add the site to the list in `README.md`.
+
+## The website and demo
+
+[tkorga.github.io/video-saver](https://tkorga.github.io/video-saver/) is built from `site/` by `.github/workflows/pages.yml` on every push to `main`.
+
+- `site/index.html` and `site/site.css`: the project page.
+- The demo at `/demo/` is the **real** page from `server/static/`, plus `site/demo/demo.js`, which loads first and answers the page's `/api` calls in the browser with one sample video (*Big Buck Bunny*, CC BY 3.0) and a 5-second clip of it. So the demo always matches the app; nothing is downloaded from any site.
+- GitHub Pages can only host fixed files, so it can't run the downloader itself.
+
+Preview it locally:
+
+```bash
+python3 site/build.py
+python3 -m http.server -d _site 8080   # then open http://localhost:8080/
+```
 
 ## Release checklist
 

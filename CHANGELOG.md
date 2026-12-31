@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 (December 2026)
+
+- **Website and demo** at [tkorga.github.io/video-saver](https://tkorga.github.io/video-saver/), published by GitHub Actions. The demo runs the real page with a sample video.
+- **Size labels use the usual names:** a widescreen film at 1920×818 is called 1080p, not 818p.
+- The home-screen shortcut opens the page it was added from.
+
 ## 2.0.0 (December 2026)
 
 - **Web page.** Paste a link, see a preview, pick a quality, and download with a progress bar, on the Mac or on a phone over Wi-Fi. Light and dark mode, works at phone width, can be added to the home screen.
