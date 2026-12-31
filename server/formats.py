@@ -5,7 +5,8 @@
 - Plays everywhere: "best" and "720p" pick H.264 or HEVC video with AAC audio in an MP4, which plays in
   Photos, QuickTime, Windows and every browser. YouTube's 1440p/4K copies are VP9/AV1, so "max" exists
   for those, at the cost of some players (older QuickTime/Photos) not opening the file.
-- Sizes are compared by the short side, so a 1080x1920 vertical video counts as 1080p.
+- Sizes are compared by the short side, so a 1080x1920 vertical video counts as 1080p. Labels use the usual
+  names (a 1920x818 widescreen film is called 1080p).
 """
 
 from __future__ import annotations
@@ -52,6 +53,18 @@ def options_for(quality: str) -> dict:
     raise ValueError(f"Unknown quality {quality!r}. Choose one of: {', '.join(QUALITIES)}.")
 
 
+STANDARD_SIZES = (144, 240, 360, 480, 540, 720, 1080, 1440, 2160, 4320)
+
+
+def size_label(width: int | None, height: int | None) -> int:
+    """The usual name for a picture size: 1920x1080 and 1080x1920 are both 1080p, and so is a widescreen
+    film at 1920x818 (it's named after its width, as if it were 16:9)."""
+    sides = [x for x in (width, height) if x]
+    short, long = min(sides), max(sides)
+    p = max(short, long * 9 / 16) if len(sides) == 2 else short
+    return max((s for s in STANDARD_SIZES if s <= p * 1.05), default=short)
+
+
 def describe(chosen: dict) -> str:
     """A short label for what a choice resolved to, like '1080p', '2160p · 60fps' or 'Audio (M4A)'."""
     width, height = chosen.get("width"), chosen.get("height")
@@ -59,6 +72,6 @@ def describe(chosen: dict) -> str:
         if chosen.get("vcodec") in (None, "none") and chosen.get("acodec") not in (None, "none"):
             return "Audio (M4A)"
         return "Original"
-    short = min(x for x in (width, height) if x)
+    label = size_label(width, height)
     fps = chosen.get("fps")
-    return f"{short}p · {round(fps)}fps" if fps and fps > 31 else f"{short}p"
+    return f"{label}p · {round(fps)}fps" if fps and fps > 31 else f"{label}p"

@@ -72,6 +72,15 @@ def test_watermarked_copy_is_a_last_resort_only():
     assert pick(TIKTOK[:1], "best")[1] == ["download"]
 
 
+@pytest.mark.parametrize(
+    "width,height,label",
+    [(1920, 1080, 1080), (1080, 1920, 1080), (1920, 818, 1080), (2048, 872, 1080), (1280, 546, 720), (3840, 2160, 2160),
+     (4096, 1716, 2160), (320, 240, 240), (576, 1024, 540), (720, 1280, 720), (None, 360, 360)],
+)
+def test_size_labels_use_the_usual_names(width, height, label):
+    assert formats.size_label(width, height) == label
+
+
 def test_unknown_quality():
     with pytest.raises(ValueError):
         formats.options_for("8k")
