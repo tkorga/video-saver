@@ -1,0 +1,76 @@
+# Troubleshooting
+
+## First, update
+
+Most problems are a site changing how it serves videos. [yt-dlp](https://github.com/yt-dlp/yt-dlp) usually catches up within days:
+
+```bash
+./start.sh --update
+```
+
+## "Couldn't get that video" / "The site changed something"
+
+1. Run `./start.sh --update` and try again.
+2. Open the link in a browser where you're **not** logged in. If you can't see the video there, it isn't public.
+3. Check that the post has a video (not only photos).
+
+## "The site refused the download" (403)
+
+The server already retries once. If it keeps happening:
+
+- **YouTube:** install Deno once with `brew install deno`, then restart. yt-dlp needs a JavaScript runtime to get YouTube's download addresses reliably.
+- Wait a few minutes: sites limit how many videos one connection can fetch.
+- Update: `./start.sh --update`.
+
+## Instagram says it wants a login
+
+Instagram sometimes refuses even public reels without a login. You can give Video Saver your **own** browser login:
+
+1. In a browser where you're logged in to Instagram, export cookies for instagram.com as a `cookies.txt` file (Netscape format) with a cookies-export extension.
+2. Save it somewhere private, outside this folder (for example `~/Documents/instagram-cookies.txt`).
+3. Start with: `VIDEO_SAVER_COOKIES=~/Documents/instagram-cookies.txt ./start.sh`
+
+That file **is your Instagram login**: never share it or commit it. It does not let you see private accounts you don't already follow.
+
+## "That video isn't available in your country"
+
+The creator or the site limited where the video can be watched. Video Saver doesn't get around that.
+
+## My phone can't open the page
+
+- The phone and the Mac must be on the **same Wi-Fi** (not the phone's mobile data, and not a guest network that keeps devices apart).
+- Use the **"On your phone"** link or QR code, not `localhost` (which means "this device").
+- When macOS asked whether Python may accept incoming connections, you need to have chosen **Allow**. To change it: **System Settings › Network › Firewall › Options**, and allow Python.
+- The Mac's address can change when it reconnects to Wi-Fi. Restart `./start.sh` and scan the new QR code.
+- The Terminal window must stay open, and the Mac must be awake.
+
+## "Not connected" / "That key didn't work"
+
+The page needs the API key. Open the link the Terminal printed (it ends in `#key=...`), or paste the key from `server/.env`. If you deleted `server/.env`, a new key was created: use the new link.
+
+## The video won't play on my iPhone or in QuickTime
+
+You probably picked **Max**, which for YouTube 1440p/4K uses VP9 or AV1. Download again with **Best**, or play the file in VLC or a browser.
+
+## Live streams
+
+A live stream has no end, so it can't be saved. Try again after the stream is over.
+
+## The download is slow
+
+The speed depends on the site and your internet. Up to two downloads run at the same time; more wait their turn. Very long YouTube videos in Max quality can be several GB. The limit is 2 GB per file; change it with `VIDEO_SAVER_MAX_MB`.
+
+## "Video Saver needs Python 3.10 or newer"
+
+macOS's built-in `python3` is sometimes 3.9. Install a newer one with `brew install python` (or from [python.org](https://www.python.org/downloads/)), then run `./start.sh` again.
+
+## Start over
+
+Delete the setup and let `./start.sh` rebuild it:
+
+```bash
+rm -rf server/.venv
+./start.sh
+```
+
+To get a new API key, also delete `server/.env` (every browser will need the new link).

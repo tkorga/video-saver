@@ -1,0 +1,16 @@
+# Changelog
+
+## 2.0.0 (December 2026)
+
+- **Web page.** Paste a link, see a preview, pick a quality, and download with a progress bar, on the Mac or on a phone over Wi-Fi. Light and dark mode, works at phone width, can be added to the home screen.
+- **18 sites** instead of 2: TikTok, Instagram, YouTube, X, Facebook, Reddit, Pinterest, Snapchat, LinkedIn, Vimeo, Twitch clips, Dailymotion, Bluesky, Tumblr, Rumble, Bilibili, VK and Douyin. Short links (`fb.watch`, `pin.it`, `b23.tv`, `dai.ly`) are followed safely.
+- **No watermark, better quality.** The watermarked TikTok copy is always skipped; TikTok now comes in full 1080p (the old setting could miss TikTok's HEVC copies). Quality choices: Best, Max (YouTube 4K), 720p and Audio (M4A).
+- **Background downloads** with progress (`/api/jobs`); finished files are deleted after 30 minutes.
+- **More reliable:** the post is read and downloaded in one session (fixes TikTok "403 Forbidden"); a refused download is retried once; YouTube uses Deno or Node when installed.
+- **Safer:** yt-dlp's generic extractor is off, redirects can't leave the supported sites, live streams are refused, files are capped at 2 GB.
+- **One-command start:** `./start.sh` sets up Python, prints a link and a QR code for your phone, and opens the page. `./start.sh --update` updates yt-dlp.
+- **Docs:** how it works, API, troubleshooting, iPhone app, development. Tests run on GitHub Actions.
+
+## 1.0.0 (November 2026)
+
+- First version: a Mac server (FastAPI + yt-dlp) and a SwiftUI iPhone app that saves TikTok and Instagram videos to Photos.
