@@ -25,7 +25,7 @@
 2. **Preview** (`POST /api/info`). The server checks the link is on a supported site, opens short links, and asks yt-dlp to read the post *without downloading*. It works out what each quality choice would give (for example `Best: 1080p · 60fps`, `Max: 2160p · 60fps`) so the page only offers choices that differ.
 3. **Download** (`POST /api/jobs`). The server starts a background job and answers right away with a job id. Up to two downloads run at the same time; more wait their turn.
 4. **Progress** (`GET /api/jobs/{id}`). The page asks for progress about once a second. Video and audio often arrive as two separate streams (YouTube), so progress counts both.
-5. **Finish.** FFmpeg joins the streams into one MP4 (or extracts the audio to M4A). The page opens `/api/jobs/{id}/file`, which the browser saves like any download. That works in Safari on iPhone too.
+5. **Finish.** FFmpeg joins the streams into one MP4 (or extracts the audio to M4A). The page opens `/api/jobs/{id}/file`, which the browser saves like any download. On an iPhone over `https://`, the page instead fetches the file and offers **Save to Photos**, which hands it to the share sheet ([Web Share API](https://developer.mozilla.org/docs/Web/API/Navigator/share)); iPhone only allows that on secure links and right after a tap, which is why the file is fetched first.
 6. **Clean up.** Files are kept for 30 minutes (so **Download again** works), then deleted.
 
 The lookup and the download use the **same** yt-dlp session. Some sites (TikTok) only let you fetch the video from the session that read the post; using two sessions gets "403 Forbidden". If a site still refuses (YouTube sometimes does), the job retries once with a fresh session.

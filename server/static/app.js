@@ -16,7 +16,7 @@
     audio: { name: 'Audio', note: 'Just the sound, as an M4A file.' },
   };
 
-  const state = { key: null, info: null, url: '', quality: 'best', jobId: null, polling: null };
+  const state = { key: null, info: null, url: '', quality: 'best', jobId: null, polling: null, shareFile: null };
 
   // ---------- storage (may be unavailable in private browsing) ----------
   const store = {
@@ -275,15 +275,69 @@
     $('progress-text').textContent = text;
   }
 
+  // iPhone and iPad can hand a file straight to the share sheet, where "Save Video" puts it in Photos.
+  // That needs the whole file in memory, so very large files still go to Files as a normal download.
+  const SHARE_MAX_BYTES = 400 * 1024 * 1024;
+
+  function canShareFiles() {
+    if (!isIOS || !navigator.canShare) return false;
+    try {
+      return navigator.canShare({ files: [new File(['x'], 'x.mp4', { type: 'video/mp4' })] });
+    } catch {
+      return false;
+    }
+  }
+
   function finish(job) {
     show($('progress'), false);
     const link = $('again');
     link.href = job.file;
     link.setAttribute('download', job.filename || '');
-    $('done-text').textContent = `Saved${job.size ? ` (${size(job.size)})` : ''}. Check your downloads.`;
-    show($('ios-tip'), isIOS);
+    const sharable = canShareFiles() && job.filename.endsWith('.mp4') && job.size && job.size <= SHARE_MAX_BYTES;
+    $('done-text').textContent = `${sharable ? 'Ready' : 'Saved'}${job.size ? ` (${size(job.size)})` : ''}.${sharable ? '' : ' Check your downloads.'}`;
+    link.textContent = sharable ? 'Save to Files' : 'Download again';
+    show($('ios-tip'), isIOS && !sharable);
+    show($('share-box'), sharable);
+    $('another').classList.toggle('primary', !sharable); // one main button at a time
     show($('done'));
-    link.click(); // starts the download in the browser
+    if (sharable) prepareShare(job);
+    else link.click(); // starts the download in the browser
+  }
+
+  // Fetch the finished file now, so tapping "Save to Photos" can open the share sheet straight away
+  // (iPhone only allows that right after a tap).
+  async function prepareShare(job) {
+    const button = $('save-photos');
+    busy(button, true, 'Getting it ready…');
+    state.shareFile = null;
+    try {
+      const res = await fetch(job.file);
+      if (!res.ok) throw new Error('fetch failed');
+      const blob = await res.blob();
+      const file = new File([blob], job.filename, { type: blob.type || 'video/mp4' });
+      if (!navigator.canShare({ files: [file] })) throw new Error('cannot share');
+      state.shareFile = file;
+      busy(button, false, 'Save to Photos');
+    } catch {
+      // Fall back to a normal download, with the Files instructions.
+      show($('share-box'), false);
+      show($('ios-tip'));
+      $('again').textContent = 'Download again';
+      $('done-text').textContent = `Saved${job.size ? ` (${size(job.size)})` : ''}. Check your downloads.`;
+      $('again').click();
+    }
+  }
+
+  async function saveToPhotos() {
+    if (!state.shareFile) return;
+    try {
+      await navigator.share({ files: [state.shareFile] });
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        show($('ios-tip'));
+        setError($('link-error'), 'Couldn\'t open the share sheet. Use Save to Files instead.');
+      }
+    }
   }
 
   function failed(message) {
@@ -295,6 +349,7 @@
 
   function reset() {
     stopPolling();
+    state.shareFile = null;
     state.info = null;
     $('url').value = '';
     onInput();
@@ -309,6 +364,7 @@
   $('clear').addEventListener('click', reset);
   $('download').addEventListener('click', download);
   $('another').addEventListener('click', reset);
+  $('save-photos').addEventListener('click', saveToPhotos);
   $('forget').addEventListener('click', () => { store.remove(KEY_STORE); state.key = null; showConnect(); });
 
   if (navigator.clipboard?.readText) {

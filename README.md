@@ -68,7 +68,7 @@ The page remembers the quality you picked last.
 
 Scan the QR code from the Terminal (or open the "On your phone" link). The phone must be on the same Wi-Fi as the Mac.
 
-- **iPhone:** the download goes to **Files › Downloads**. Open it, tap **Share**, then **Save Video** to put it in Photos. Tip: in Safari, tap **Share › Add to Home Screen** to get a Video Saver icon.
+- **iPhone:** on the `https://` link from [Use it from anywhere](docs/GO-LIVE.md), tap **Save to Photos** when it's ready, then **Save Video** in the share sheet. (On the plain Wi-Fi `http://` link, iPhone doesn't allow that: the video goes to **Files › Downloads**; open it, tap **Share**, then **Save Video**.) Tip: in Safari, tap **Share › Add to Home Screen** to get a Video Saver icon.
 - **Android:** the download goes to your **Downloads** folder and shows up in your gallery app.
 
 ### From anywhere (optional)

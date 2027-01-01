@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0 (December 2026)
+
+- **Save to Photos in one tap on iPhone.** On the `https://` link, when a video is ready the page shows **Save to Photos**, which opens the share sheet with the video so you tap **Save Video**. No more going through Files. Audio and files over 400 MB still download normally, and **Save to Files** is always there.
+
 ## 2.2.1 (December 2026)
 
 - **TikTok:** an honest message for posts TikTok's website calls deleted (status 10204), which yt-dlp reports as "IP address is blocked" and Video Saver used to call "not available in your country". It's usually a removed post, or one TikTok only shows in its app (common with licensed sports clips).

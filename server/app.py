@@ -35,7 +35,7 @@ from pydantic import BaseModel
 import formats
 import sites
 
-VERSION = "2.2.1"
+VERSION = "2.3.0"
 HERE = Path(__file__).resolve().parent
 ENV_FILE = HERE / ".env"
 STATIC = HERE / "static"
