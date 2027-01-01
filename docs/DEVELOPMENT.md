@@ -26,6 +26,7 @@ Not committed (see `.gitignore`): `server/.venv/`, `server/.env` (your API key),
 cd server
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
+.venv/bin/ruff check .        # style and likely-bug checks (settings in server/ruff.toml)
 ```
 
 The tests never touch the network: yt-dlp is replaced with a fake that behaves the same way. They cover:

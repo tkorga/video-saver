@@ -101,7 +101,10 @@ def friendly_error(err: Exception) -> str:
     if "ip address is blocked" in low:
         # yt-dlp's wording for TikTok's status 10204, which TikTok's own page calls "status_deleted": the post
         # was deleted, or TikTok shows it in its app but not on its website (common for licensed sports clips).
-        return "TikTok says this post isn't available on its website. It may have been deleted, or TikTok only shows it in its app, so it can't be saved."
+        return (
+            "TikTok says this post isn't available on its website. "
+            "It may have been deleted, or TikTok only shows it in its app, so it can't be saved."
+        )
     if "not available in your country" in low or "geo" in low:
         return "That video isn't available in your country."
     if "403" in low or "forbidden" in low:
@@ -109,7 +112,10 @@ def friendly_error(err: Exception) -> str:
     if "private" in low:
         return "That video is private. Only public videos can be saved."
     if "login" in low or "cookies" in low or "rate-limit" in low or "sign in" in low:
-        return "The site wants a login for that video. It may be private, or the site is limiting requests. Try again in a few minutes."
+        return (
+            "The site wants a login for that video. It may be private, or the site is limiting requests. "
+            "Try again in a few minutes."
+        )
     if "no video" in low or "unsupported url" in low or "unable to extract" in low or "no suitable" in low:
         return "Couldn't find a video at that link. Check that the post has a video."
     if "larger than" in low or "max_filesize" in low or "file is larger" in low:
@@ -130,6 +136,11 @@ def first_entry(data: dict) -> dict:
     if data.get("_type") in ("playlist", "multi_video") and data.get("entries"):
         return next((e for e in data["entries"] if e), data)
     return data
+
+
+def last_thumbnail(data: dict) -> str | None:
+    """The last (usually largest) thumbnail with an address, for sites that don't name a main one."""
+    return next((t.get("url") for t in reversed(data.get("thumbnails") or []) if t.get("url")), None)
 
 
 def check_url(url: str) -> tuple[str, str]:
@@ -299,7 +310,8 @@ def run_job(job: Job) -> None:
     except HTTPException as err:
         job.status, job.error = "error", str(err.detail)
     except Exception as err:
-        job.status, job.error = "error", friendly_error(err) if str(err) != "no video file" else "The site didn't return a video file."
+        no_file = str(err) == "no video file"
+        job.status, job.error = "error", "The site didn't return a video file." if no_file else friendly_error(err)
 
 
 # ---------- API ----------
@@ -368,7 +380,7 @@ def info(body: LinkIn) -> dict:
         "title": raw.get("title") or raw.get("description") or "Video",
         "uploader": raw.get("uploader") or raw.get("channel") or raw.get("creator") or "",
         "duration": raw.get("duration"),
-        "thumbnail": raw.get("thumbnail") or next((t.get("url") for t in reversed(raw.get("thumbnails") or []) if t.get("url")), None),
+        "thumbnail": raw.get("thumbnail") or last_thumbnail(raw),
         "url": raw.get("webpage_url") or url,
         "qualities": options,
     }
@@ -449,7 +461,8 @@ def public_address() -> str | None:
         return os.environ["VIDEO_SAVER_PUBLIC_URL"].rstrip("/")
     for binary in TAILSCALE:
         try:
-            status = json.loads(subprocess.run([binary, "funnel", "status", "--json"], capture_output=True, text=True, timeout=5).stdout or "{}")
+            result = subprocess.run([binary, "funnel", "status", "--json"], capture_output=True, text=True, timeout=5)
+            status = json.loads(result.stdout or "{}")
         except (OSError, ValueError, subprocess.SubprocessError):
             continue
         for host_port, funnel_on in (status.get("AllowFunnel") or {}).items():

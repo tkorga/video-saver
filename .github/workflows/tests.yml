@@ -18,6 +18,8 @@ jobs:
           cache: pip
           cache-dependency-path: server/requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
       - run: python -m pytest -q
       - name: Start the server and load the page
         env:
