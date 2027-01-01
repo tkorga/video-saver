@@ -1,7 +1,7 @@
 # What the server needs to run. ./start.sh installs these into server/.venv.
 yt-dlp[default,curl-cffi]>=2026.12.12   # reads the video sites; update often: ./start.sh --update
                                         # (curl-cffi lets it look like a real browser, which TikTok expects)
-fastapi>=0.115
-uvicorn[standard]>=0.30
-imageio-ffmpeg>=0.5           # a bundled ffmpeg, so nothing else has to be installed
-qrcode>=7.4                   # prints a QR code for your phone when the server starts
+fastapi>=0.170.1
+uvicorn[standard]>=0.58.0
+imageio-ffmpeg>=0.8.2           # a bundled ffmpeg, so nothing else has to be installed
+qrcode>=8.3.1                   # prints a QR code for your phone when the server starts
