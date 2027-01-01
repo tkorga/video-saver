@@ -62,7 +62,7 @@ The first time, macOS may ask whether Python can accept incoming connections. Ch
 | **720p** | A smaller file that still looks sharp on a phone. Only shown when Best is bigger than 720p. |
 | **Audio** | Just the sound, as an M4A. |
 
-The page remembers the quality you picked last.
+The page remembers the quality you picked last, and lists your **recent downloads** (in this browser only) so you can get one again with a tap.
 
 ### On your iPhone or Android phone
 

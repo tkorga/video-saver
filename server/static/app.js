@@ -7,6 +7,8 @@
 
   const KEY_STORE = 'video-saver-key';
   const QUALITY_STORE = 'video-saver-quality';
+  const RECENT_STORE = 'video-saver-recent';
+  const RECENT_MAX = 8;
   const $ = (id) => document.getElementById(id);
 
   const QUALITY_TEXT = {
@@ -300,6 +302,7 @@
     show($('share-box'), sharable);
     $('another').classList.toggle('primary', !sharable); // one main button at a time
     show($('done'));
+    remember({ url: state.url, title: state.info?.title || job.title || 'Video', site: state.info?.site || job.site, at: Date.now() });
     if (sharable) prepareShare(job);
     else link.click(); // starts the download in the browser
   }
@@ -357,6 +360,53 @@
     $('url').focus();
   }
 
+  // ---------- recent downloads (this browser only) ----------
+  function readRecent() {
+    try {
+      const list = JSON.parse(store.get(RECENT_STORE) || '[]');
+      return Array.isArray(list) ? list.filter((r) => r && typeof r.url === 'string' && typeof r.title === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function remember(entry) {
+    const list = [entry, ...readRecent().filter((r) => r.url !== entry.url)].slice(0, RECENT_MAX);
+    store.set(RECENT_STORE, JSON.stringify(list));
+    renderRecent();
+  }
+
+  function ago(time) {
+    const minutes = Math.round((Date.now() - time) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} h ago`;
+    return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  function renderRecent() {
+    const list = readRecent();
+    show($('recent'), list.length > 0);
+    $('recent-list').replaceChildren(...list.map((r) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Get again: ${r.title}`);
+      const title = Object.assign(document.createElement('span'), { className: 'r-title', textContent: r.title });
+      const meta = Object.assign(document.createElement('span'), { className: 'r-meta', textContent: [r.site, ago(r.at)].filter(Boolean).join(' · ') });
+      button.append(title, meta);
+      button.addEventListener('click', () => {
+        $('url').value = r.url;
+        onInput();
+        lookup();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      item.append(button);
+      return item;
+    }));
+  }
+
   // ---------- wire up ----------
   $('link-form').addEventListener('submit', lookup);
   $('url').addEventListener('input', onInput);
@@ -365,6 +415,8 @@
   $('download').addEventListener('click', download);
   $('another').addEventListener('click', reset);
   $('save-photos').addEventListener('click', saveToPhotos);
+  $('clear-recent').addEventListener('click', () => { store.remove(RECENT_STORE); renderRecent(); });
+  renderRecent();
   $('forget').addEventListener('click', () => { store.remove(KEY_STORE); state.key = null; showConnect(); });
 
   if (navigator.clipboard?.readText) {

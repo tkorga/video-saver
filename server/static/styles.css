@@ -161,6 +161,18 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .share .btn.big { margin-top: 6px; }
 .share p { text-align: center; margin: 8px 0 0; }
 
+.recent { padding: 6px 2px 8px; }
+.recent-head { display: flex; align-items: baseline; justify-content: space-between; }
+.recent h2 { margin: 0 0 8px; font-weight: 400; }
+.recent ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.recent li button {
+  width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
+  display: flex; gap: 10px; align-items: baseline; justify-content: space-between;
+}
+.recent li button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.recent .r-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 15px; }
+.recent .r-meta { flex: none; font-size: 13px; color: var(--muted); }
 .sites { padding: 10px 2px 0; }
 .sites p { margin: 0 0 8px; }
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }

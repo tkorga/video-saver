@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.0 (January 2027)
+
+- **Recent downloads** on the page: your last 8, kept in this browser only. Tap one to get it again; **Clear** removes the list.
+- **`./start.sh --status`**: whether it's running, which version, whether it starts at login, and your links.
+- **yt-dlp updates itself once a week** when Video Saver starts (turn off with `VIDEO_SAVER_NO_AUTO_UPDATE=1`).
+
 ## 2.3.0 (December 2026)
 
 - **Save to Photos in one tap on iPhone.** On the `https://` link, when a video is ready the page shows **Save to Photos**, which opens the share sheet with the video so you tap **Save Video**. No more going through Files. Audio and files over 400 MB still download normally, and **Save to Files** is always there.
