@@ -115,10 +115,20 @@ if [ ! -f "$STAMP" ] || ! cmp -s requirements.txt "$STAMP"; then
   cp requirements.txt "$STAMP"
 fi
 
-if [ "${1:-}" = "--update" ]; then
-  echo "Updating yt-dlp..."
-  .venv/bin/python -m pip install --quiet --upgrade "yt-dlp[default,curl-cffi]"
-  .venv/bin/python -c 'import yt_dlp; print("yt-dlp", yt_dlp.version.__version__)'
+# Sites change often and yt-dlp keeps up, so it's updated on request (--update) and by itself once a week.
+# A failed weekly update (no internet, say) is skipped quietly and tried again next start.
+YTDLP_STAMP=.venv/.yt-dlp-updated
+weekly_update_due() {
+  [ ! -f "$YTDLP_STAMP" ] || [ -n "$(find "$YTDLP_STAMP" -mtime +6 2>/dev/null)" ]
+}
+if [ "${1:-}" = "--update" ] || { [ -z "${VIDEO_SAVER_NO_AUTO_UPDATE:-}" ] && weekly_update_due; }; then
+  [ "${1:-}" = "--update" ] && echo "Updating yt-dlp..." || echo "Weekly check for a newer yt-dlp..."
+  if .venv/bin/python -m pip install --quiet --upgrade "yt-dlp[default,curl-cffi]" 2>/dev/null; then
+    touch "$YTDLP_STAMP"
+    .venv/bin/python -c 'import yt_dlp; print("yt-dlp", yt_dlp.version.__version__)'
+  else
+    echo "Couldn't update yt-dlp right now; carrying on with the installed version."
+  fi
 fi
 
 if ! command -v deno >/dev/null 2>&1; then

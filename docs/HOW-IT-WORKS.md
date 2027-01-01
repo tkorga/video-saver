@@ -80,4 +80,5 @@ All optional, set as environment variables when starting (for example `PORT=9000
 | `VIDEO_SAVER_COOKIES` | not set | Path to a `cookies.txt` from your own browser session |
 | `VIDEO_SAVER_NO_BROWSER` | not set | Set to `1` to not open the browser on start |
 | `VIDEO_SAVER_PUBLIC_URL` | found from Tailscale Funnel | The public address to print at start, if you use something other than Funnel |
+| `VIDEO_SAVER_NO_AUTO_UPDATE` | not set | Set to `1` to skip the weekly yt-dlp update at start |
 | `VIDEO_SAVER_KEEP_AWAKE` | `1` when started at login | Keep the Mac from going to sleep on its own while running |

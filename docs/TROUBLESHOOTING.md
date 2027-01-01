@@ -2,7 +2,7 @@
 
 ## First, update
 
-Most problems are a site changing how it serves videos. [yt-dlp](https://github.com/yt-dlp/yt-dlp) usually catches up within days:
+Most problems are a site changing how it serves videos. [yt-dlp](https://github.com/yt-dlp/yt-dlp) usually catches up within days. `start.sh` updates it by itself once a week when it starts; to update right now:
 
 ```bash
 ./start.sh --update
