@@ -4,6 +4,7 @@
 #   ./start.sh                  start the server and open the page
 #   ./start.sh --update         update yt-dlp first (do this when a site stops working)
 #   ./start.sh --autostart on   start it by itself whenever you log in to this Mac (off: stop that)
+#   ./start.sh --status         is it running, does it start at login, and what are the links
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT/server"
@@ -14,6 +15,21 @@ LOG="$HOME/Library/Logs/VideoSaver.log"
 # macOS doesn't let programs started at login read Desktop, Documents or Downloads, so the login copy runs
 # from here. ./start.sh --autostart on (re)installs it from this folder.
 INSTALL="$HOME/Library/Application Support/VideoSaver"
+if [ "${1:-}" = "--status" ]; then
+  port="${PORT:-8000}"
+  if health=$(curl -fsS --max-time 3 "http://localhost:$port/api/health" 2>/dev/null); then
+    echo "Running on this Mac (port $port), version $(echo "$health" | sed -E 's/.*"version":"([^"]*)".*/\1/')."
+  else
+    echo "Not running on port $port. Start it with ./start.sh"
+  fi
+  if [ -f "$AGENT" ]; then echo "Starts by itself at login: yes (./start.sh --autostart off to stop that)"; else echo "Starts by itself at login: no (./start.sh --autostart on)"; fi
+  if [ -f "$LOG" ]; then
+    echo "Links (they include your key, keep them private):"
+    grep -E "On this Mac:|On your phone|From anywhere:" "$LOG" | tail -3
+  fi
+  exit 0
+fi
+
 if [ "${1:-}" = "--autostart" ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   case "${2:-}" in

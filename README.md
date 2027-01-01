@@ -43,7 +43,7 @@ The first run sets itself up (about a minute). Then the page opens in your brows
   [QR code]
 ```
 
-Keep that Terminal window open while you use it; press **Ctrl+C** to stop. Next time, just run `./start.sh` again.
+Keep that Terminal window open while you use it; press **Ctrl+C** to stop. Next time, just run `./start.sh` again. To check on it any time (is it running, which version, and your links): `./start.sh --status`.
 
 **Recommended once:** `brew install deno`. YouTube works best when yt-dlp has a JavaScript runtime (Deno), and `start.sh` reminds you until it's installed.
 
