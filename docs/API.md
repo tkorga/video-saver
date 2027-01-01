@@ -24,7 +24,7 @@ No key needed. Is the server up, and what does it support?
 ```json
 {
   "ok": true,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "sites": ["TikTok", "Instagram", "YouTube", "X (Twitter)", "..."],
   "qualities": ["best", "max", "720p", "audio"]
 }
