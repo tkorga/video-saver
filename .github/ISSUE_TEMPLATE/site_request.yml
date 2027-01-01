@@ -1,0 +1,25 @@
+name: Support another site
+description: Ask for a site that isn't on the list yet.
+labels: [site request]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site
+    validations:
+      required: true
+  - type: input
+    id: example
+    attributes:
+      label: An example public link
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before asking
+      options:
+        - label: The site is on yt-dlp's [supported sites list](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (Video Saver can only add sites yt-dlp can read).
+          required: true
+        - label: The videos are public (Video Saver never gets around logins or private accounts).
+          required: true

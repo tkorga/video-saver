@@ -1,0 +1,37 @@
+name: Something doesn't work
+description: A link that fails, an error message, or the page misbehaving.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        First try `./start.sh --update` (most failures are a site changing something), and check [Troubleshooting](https://github.com/tkorga/video-saver/blob/main/docs/TROUBLESHOOTING.md).
+        **Never paste your API key or a link containing `#key=`.**
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      placeholder: TikTok, Instagram, YouTube...
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: A public link that fails (if you're happy to share it)
+  - type: textarea
+    id: message
+    attributes:
+      label: What happened
+      description: The message the page showed, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From `./start.sh --status`.
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where you used it
+      options: [Mac browser, iPhone, Android, Other]
